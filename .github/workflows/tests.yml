@@ -1,0 +1,69 @@
+# Runs every test in the repository on each push and pull request.
+# The same commands work locally; see «آزمون» in README.md.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-logic:
+    name: fa_lint self-test, add-in logic, docs/ up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: fa_lint self-test
+        run: python3 persian-writing/scripts/fa_lint.py --selftest
+
+      - name: Add-in logic (core.js)
+        run: node --test tests/core.test.js
+
+      - name: docs/ matches a fresh build
+        run: |
+          pip install 'markdown==3.11.*'
+          python3 tools/build_site.py
+          if ! git diff --quiet -- docs || [ -n "$(git status --porcelain -- docs)" ]; then
+            echo "::error::docs/ is out of date. Run 'python3 tools/build_site.py' and commit the result."
+            git status --short -- docs
+            git diff --stat -- docs
+            exit 1
+          fi
+
+  browser:
+    name: Headless browser (Word task pane, project page)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Install Pyodide for the tests
+        working-directory: tests/addin
+        run: npm install --no-audit --no-fund
+
+      - name: Word task pane (mock Office.js)
+        run: python3 tests/addin/run_tests.py
+
+      - name: Project page
+        run: python3 tests/site/run_tests.py

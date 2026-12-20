@@ -27,7 +27,8 @@ os.makedirs(OUT, exist_ok=True)
 
 # ── kit.json: همهٔ پرونده‌های بستهٔ عمومی ──
 files = {}
-for base, _, names in os.walk(PKG):
+for base, dirs, names in os.walk(PKG):
+    dirs.sort()  # os.walk order depends on the filesystem; sort so kit.json is the same everywhere
     if '__pycache__' in base:
         continue
     for n in sorted(names):
